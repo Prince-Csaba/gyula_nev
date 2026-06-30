@@ -1,0 +1,16 @@
+{
+  "type": "swing",
+  "order": 10,
+  "title": {
+    "hu": "Dologra, puhany!",
+    "en": "To work, softling!"
+  },
+  "text": {
+    "hu": "Na, akkor kapd el azt a dognehez agyukefet! Fogd meg a szerkezetet ket kezzel, mintha a nyelet szoritanad, feszulj neki, es szeles, eros mozdulatokkal kezdd el sikalni az agyu csovet elore-hatra! Addig told, amig tiszta nem lesz, es meg nem hallod a femes suhogast. Ne sajnald az erot, kulonben rank rohad a korom!",
+    "en": "Alright then, grab that heavy-duty cannon brush! Hold the device with both hands as if gripping the handle, lean into it, and start scrubbing the cannon's barrel back and forth with wide, powerful strokes! Keep at it until it's clean and you hear the metallic scraping. Put some muscle into it, or the soot will rot on us!"
+  },
+  "iconGlyph": "🧹",
+  "icon": "🧹",
+  "instructions": "Mozgasd a telefonodat, mintha kefével tisztítanád az ágyút!",
+  "audio": "cannon_clean.mp3"
+}

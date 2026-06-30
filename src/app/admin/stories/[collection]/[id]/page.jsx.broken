@@ -1,0 +1,927 @@
+'use client';
+
+import { useAuth } from '@/contexts/AuthContext';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState, use } from 'react';
+import Link from 'next/link';
+import { doc, getDoc, updateDoc, setDoc } from 'firebase/firestore';
+import { db } from '@/lib/firebase';
+
+export default function UniversalStoryEditor({ params }) {
+  const resolvedParams = use(params);
+  const { collection, id } = resolvedParams;
+  const { user, isAdmin, loading } = useAuth();
+  const router = useRouter();
+  const [story, setStory] = useState(null);
+  const [editableStory, setEditableStory] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [editingFields, setEditingFields] = useState({});
+  const [saving, setSaving] = useState(false);
+  const [newDocumentId, setNewDocumentId] = useState('');
+  const [creatingNewDoc, setCreatingNewDoc] = useState(false);
+
+  // Dynamic theming based on collection
+  const getTheme = () => {
+    switch (collection) {
+      case 'corvinus':
+        return {
+          color: 'amber',
+          name: 'Corvinus Castle',
+          bgColor: 'bg-amber-600',
+          hoverBg: 'hover:bg-amber-700',
+          ringColor: 'focus:ring-amber-500',
+          textColor: 'text-amber-600',
+          hoverText: 'hover:text-amber-600',
+          badgeBg: 'bg-amber-100',
+          badgeText: 'text-amber-800'
+        };
+      case 'areopolis':
+        return {
+          color: 'green',
+          name: 'Areopolis Adventure',
+          bgColor: 'bg-green-600',
+          hoverBg: 'hover:bg-green-700',
+          ringColor: 'focus:ring-green-500',
+          textColor: 'text-green-600',
+          hoverText: 'hover:text-green-600',
+          badgeBg: 'bg-green-100',
+          badgeText: 'text-green-800'
+        };
+      default:
+        return {
+          color: 'blue',
+          name: 'Story Collection',
+          bgColor: 'bg-blue-600',
+          hoverBg: 'hover:bg-blue-700',
+          ringColor: 'focus:ring-blue-500',
+          textColor: 'text-blue-600',
+          hoverText: 'hover:text-blue-600',
+          badgeBg: 'bg-blue-100',
+          badgeText: 'text-blue-800'
+        };
+    }
+  };
+
+  const theme = getTheme();
+
+  useEffect(() => {
+    if (!loading && (!user || !isAdmin())) {
+      router.push('/login');
+    }
+  }, [user, loading, isAdmin, router]);
+
+  useEffect(() => {
+    const fetchStory = async () => {
+      try {
+        const docRef = doc(db, collection, id);
+        const docSnap = await getDoc(docRef);
+        
+        if (docSnap.exists()) {
+          const storyData = {
+            id: docSnap.id,
+            ...docSnap.data()
+          };
+          setStory(storyData);
+          setEditableStory({ ...storyData });
+        } else {
+          setError('Story not found');
+        }
+      } catch (error) {
+        console.error('Error fetching story:', error);
+        setError('Error loading story');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    if (user && isAdmin() && collection && id) {
+      fetchStory();
+    }
+  }, [user, isAdmin, collection, id]);
+
+  const startEditing = (fieldName) => {
+    setEditingFields({ ...editingFields, [fieldName]: true });
+  };
+
+  const cancelEditing = (fieldName) => {
+    setEditableStory({ ...editableStory, [fieldName]: story[fieldName] });
+    setEditingFields({ ...editingFields, [fieldName]: false });
+  };
+
+  const saveField = async (fieldName) => {
+    setSaving(true);
+    try {
+      const docRef = doc(db, collection, id);
+      await updateDoc(docRef, {
+        [fieldName]: editableStory[fieldName]
+      });
+      
+      // Update the original story data
+      setStory({ ...story, [fieldName]: editableStory[fieldName] });
+      setEditingFields({ ...editingFields, [fieldName]: false });
+    } catch (error) {
+      console.error('Error saving field:', error);
+      alert('Error saving changes. Please try again.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleFieldChange = (fieldName, value) => {
+    setEditableStory({ ...editableStory, [fieldName]: value });
+  };
+
+  const createNewDocument = async () => {
+    if (!newDocumentId.trim()) {
+      alert('Please enter a new document ID');
+      return;
+    }
+
+    if (newDocumentId === story.id) {
+      alert('New document ID must be different from current ID');
+      return;
+    }
+
+    setCreatingNewDoc(true);
+    try {
+      // Check if document with new ID already exists
+      const newDocRef = doc(db, collection, newDocumentId);
+      const newDocSnap = await getDoc(newDocRef);
+      
+      if (newDocSnap.exists()) {
+        alert('A document with this ID already exists. Please choose a different ID.');
+        return;
+      }
+
+      // Create new document with all current data (excluding the id field)
+      const { id: currentId, ...documentData } = story;
+      await setDoc(newDocRef, documentData);
+      
+      // Navigate to the new document
+      router.push(`/admin/stories/${collection}/${newDocumentId}`);
+    } catch (error) {
+      console.error('Error creating new document:', error);
+      alert('Error creating new document. Please try again.');
+    } finally {
+      setCreatingNewDoc(false);
+    }
+  };
+
+  const cancelDocumentIdEdit = () => {
+    setNewDocumentId('');
+    setEditingFields({ ...editingFields, documentId: false });
+  };
+
+  const renderValue = (key, value, isEditable = false) => {
+    const isEditing = editingFields[key];
+    const currentValue = isEditing ? editableStory[key] : value;
+
+    if (isEditing && isEditable) {
+      if (typeof value === 'boolean') {
+        return (
+          <div className="flex items-center space-x-4">
+            <select
+              value={currentValue ? 'true' : 'false'}
+              onChange={(e) => handleFieldChange(key, e.target.value === 'true')}
+              className={`border rounded px-3 py-2 focus:outline-none focus:ring-2 ${theme.ringColor}`}
+            >
+              <option value="true">true</option>
+              <option value="false">false</option>
+            </select>
+            <div className="flex space-x-2">
+              <button
+                onClick={() => saveField(key)}
+                disabled={saving}
+                className={`px-3 py-1 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+              >
+                {saving ? '...' : '✓'}
+              </button>
+              <button
+                onClick={() => cancelEditing(key)}
+                className="px-3 py-1 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      if (typeof value === 'number') {
+        return (
+          <div className="flex items-center space-x-4">
+            <input
+              type="number"
+              value={currentValue || ''}
+              onChange={(e) => handleFieldChange(key, Number(e.target.value))}
+              className={`border rounded px-3 py-2 focus:outline-none focus:ring-2 ${theme.ringColor} font-mono`}
+            />
+            <div className="flex space-x-2">
+              <button
+                onClick={() => saveField(key)}
+                disabled={saving}
+                className={`px-3 py-1 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+              >
+                {saving ? '...' : '✓'}
+              </button>
+              <button
+                onClick={() => cancelEditing(key)}
+                className="px-3 py-1 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      if (typeof value === 'string') {
+        // Special handling for type field - use single line input
+        if (key === 'type') {
+          return (
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={currentValue || ''}
+                onChange={(e) => handleFieldChange(key, e.target.value)}
+                className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${theme.ringColor}`}
+                placeholder="Enter story type (e.g., gps, story, map, voice)"
+              />
+              <div className="flex flex-wrap gap-2 mb-2">
+                <span className="text-xs text-stone-600">Common types:</span>
+                {['gps', 'story', 'map', 'voice', 'photo', 'introduction', 'epilogue'].map(typeOption => (
+                  <button
+                    key={typeOption}
+                    onClick={() => handleFieldChange(key, typeOption)}
+                    className="px-2 py-1 text-xs bg-stone-100 hover:bg-stone-200 rounded transition-colors"
+                  >
+                    {typeOption}
+                  </button>
+                ))}
+              </div>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => saveField(key)}
+                  disabled={saving}
+                  className={`px-4 py-2 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+                >
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+                <button
+                  onClick={() => cancelEditing(key)}
+                  className="px-4 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // Regular text fields use textarea
+        return (
+          <div className="space-y-3">
+            <textarea
+              value={currentValue || ''}
+              onChange={(e) => handleFieldChange(key, e.target.value)}
+              className={`w-full border rounded p-3 focus:outline-none focus:ring-2 ${theme.ringColor} min-h-32`}
+              rows="6"
+              placeholder="Enter text content"
+            />
+            <div className="flex space-x-2">
+              <button
+                onClick={() => saveField(key)}
+                disabled={saving}
+                className={`px-4 py-2 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+              <button
+                onClick={() => cancelEditing(key)}
+                className="px-4 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        );
+      }
+    }
+
+    // Display mode - show the value with edit button if editable
+    if (typeof value === 'object' && value !== null) {
+      return (
+        <div className="bg-stone-50 border rounded p-3">
+          <pre className="whitespace-pre-wrap text-sm text-stone-900">{JSON.stringify(value, null, 2)}</pre>
+          {isEditable && (
+            <button
+              onClick={() => startEditing(key)}
+              className={`mt-2 p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+              title={`Edit ${key}`}
+            >
+              ✏️
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (typeof value === 'boolean') {
+      return (
+        <div className="flex items-center justify-between">
+          <span className={`px-3 py-1 rounded text-sm font-mono ${value ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+            {value ? 'true' : 'false'}
+          </span>
+          {isEditable && (
+            <button
+              onClick={() => startEditing(key)}
+              className={`p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+              title={`Edit ${key}`}
+            >
+              ✏️
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (typeof value === 'number') {
+      return (
+        <div className="flex items-center justify-between">
+          <span className="text-stone-900 font-mono">{value}</span>
+          {isEditable && (
+            <button
+              onClick={() => startEditing(key)}
+              className={`p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+              title={`Edit ${key}`}
+            >
+              ✏️
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (typeof value === 'string') {
+      return (
+        <div className="space-y-2">
+          <div className="bg-stone-50 border rounded p-3 max-h-32 overflow-y-auto">
+            <pre className="whitespace-pre-wrap text-sm text-stone-900">{value || 'Not set'}</pre>
+          </div>
+          {isEditable && (
+            <button
+              onClick={() => startEditing(key)}
+              className={`p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+              title={`Edit ${key}`}
+            >
+              ✏️
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    // Fallback for other types
+    return (
+      <div className="flex items-center justify-between">
+        <span className="text-stone-600 italic">Unknown type: {typeof value}</span>
+        {isEditable && (
+          <button
+            onClick={() => startEditing(key)}
+            className={`p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+            title={`Edit ${key}`}
+          >
+            ✏️
+          </button>
+        )}
+      </div>
+    );
+  };}
+                className="px-3 py-1 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        );
+      }
+
+      if (typeof value === 'string') {
+        // Special handling for title and text fields - use single line input
+        if (key === 'type') {
+          return (
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={currentValue || ''}
+                onChange={(e) => handleFieldChange(key, e.target.value)}
+                className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${theme.ringColor}`}
+                placeholder="Enter story type (e.g., gps, story, map, voice)"
+              />
+              <div className="flex flex-wrap gap-2 mb-2">
+                <span className="text-xs text-stone-600">Common types:</span>
+                {['gps', 'story', 'map', 'voice', 'photo', 'introduction', 'epilogue'].map(typeOption => (
+                  <button
+                    key={typeOption}
+                    onClick={() => handleFieldChange(key, typeOption)}
+                    className="px-2 py-1 text-xs bg-stone-100 hover:bg-stone-200 rounded transition-colors"
+                  >
+                    {typeOption}
+                  </button>
+                ))}
+              </div>
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => saveField(key)}
+                  disabled={saving}
+                  className={`px-4 py-2 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+                >
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+                <button
+                  onClick={() => cancelEditing(key)}
+                  className="px-4 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // Special handling for title, text, and explanation objects with language properties
+        if (key === 'title' || key === 'text' || key === 'explanation') {
+          if (typeof value === 'object' && value !== null) {
+            return (
+              <div className="space-y-4">
+                {Object.entries(value).map(([lang, langValue]) => (
+                  <div key={lang} className="border rounded-lg p-4 bg-stone-50">
+                    <label className="block text-sm font-medium text-stone-700 mb-2">
+                      {key}.{lang} ({lang.toUpperCase()})
+                    </label>
+                    <div className="space-y-2">
+                      <div className="bg-white border rounded p-3 max-h-32 overflow-y-auto">
+                        <pre className="whitespace-pre-wrap text-sm text-stone-900">{langValue || 'Not set'}</pre>
+                      </div>
+                      <button
+                        onClick={() => startEditing(`${key}.${lang}`)}
+                        className={`p-2 text-stone-400 ${theme.hoverText} transition-colors text-sm`}
+                        title={`Edit ${key}.${lang}`}
+                      >
+                        ✏️ Edit {lang.toUpperCase()}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          }
+          // Fallback for simple string values
+          return (
+            <div className="space-y-3">
+              <input
+                type="text"
+                value={currentValue || ''}
+                onChange={(e) => handleFieldChange(key, e.target.value)}
+                className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${theme.ringColor}`}
+                placeholder={`Enter ${key}`}
+              />
+              <div className="flex space-x-2">
+                <button
+                  onClick={() => saveField(key)}
+                  disabled={saving}
+                  className={`px-4 py-2 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+                >
+                  {saving ? 'Saving...' : 'Save Changes'}
+                </button>
+                <button
+                  onClick={() => cancelEditing(key)}
+                  className="px-4 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // Regular text fields and explanation use textarea
+        return (
+          <div className="space-y-3">
+            <textarea
+              value={currentValue || ''}
+              onChange={(e) => handleFieldChange(key, e.target.value)}
+              className={`w-full border rounded p-3 focus:outline-none focus:ring-2 ${theme.ringColor} min-h-32`}
+              rows="6"
+              placeholder={key === 'explanation' ? 'Enter detailed explanation' : key === 'text' ? 'Enter story content' : 'Enter text content'}
+            />
+            <div className="flex space-x-2">
+              <button
+                onClick={() => saveField(key)}
+                disabled={saving}
+                className={`px-4 py-2 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+              >
+                {saving ? 'Saving...' : 'Save Changes'}
+              </button>
+              <button
+                onClick={() => cancelEditing(key)}
+                className="px-4 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        );
+      }
+    }
+
+    // Display mode (non-editing)
+    if (value === null || value === undefined) {
+      return (
+        <div className="flex items-center justify-between">
+          <span className="text-stone-400 italic">null</span>
+          {isEditable && (
+            <button
+              onClick={() => startEditing(key)}
+              className={`p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+              title="Edit field"
+            >
+              ✏️
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (typeof value === 'boolean') {
+      return (
+        <div className="flex items-center justify-between">
+          <span className={`inline-flex items-center px-2 py-1 rounded text-xs font-medium ${
+            value ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+          }`}>
+            {value ? 'true' : 'false'}
+          </span>
+          {isEditable && (
+            <button
+              onClick={() => startEditing(key)}
+              className={`p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+              title="Edit field"
+            >
+              ✏️
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (typeof value === 'number') {
+      return (
+        <div className="flex items-center justify-between">
+          <span className="font-mono text-blue-600">{value}</span>
+          {isEditable && (
+            <button
+              onClick={() => startEditing(key)}
+              className={`p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+              title="Edit field"
+            >
+              ✏️
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (typeof value === 'string') {
+      return (
+        <div className="space-y-2">
+          <div className="bg-stone-50 border rounded p-3 max-h-40 overflow-y-auto">
+            <pre className="whitespace-pre-wrap text-sm text-stone-900">{value}</pre>
+          </div>
+          {isEditable && (
+            <div className="flex justify-end">
+              <button
+                onClick={() => startEditing(key)}
+                className={`p-2 text-stone-400 ${theme.hoverText} transition-colors`}
+                title="Edit field"
+              >
+                ✏️ Edit
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (typeof value === 'object' && value !== null) {
+      return (
+        <div className="bg-stone-50 border rounded p-3 max-h-60 overflow-y-auto">
+          <pre className="text-sm text-stone-900">{JSON.stringify(value, null, 2)}</pre>
+        </div>
+      );
+    }
+
+    return <span className="text-stone-600">{String(value)}</span>;
+  };
+
+  if (loading || !user || !isAdmin()) {
+    return (
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+        <div className={`animate-spin rounded-full h-12 w-12 border-b-2 border-${theme.color}-600`}></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-screen bg-stone-50">
+        <header className="bg-white shadow-sm border-b border-stone-200">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex justify-between items-center h-16">
+              <div className="flex items-center">
+                <Link href={`/admin/stories/${collection}`} className="text-stone-600 hover:text-stone-900 mr-4">
+                  ← Back to {theme.name} Stories
+                </Link>
+                <h1 className="text-2xl font-bold text-stone-900">Error</h1>
+              </div>
+            </div>
+          </div>
+        </header>
+        <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+          <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+            <p className="text-red-800">{error}</p>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-stone-50 flex items-center justify-center">
+        <div className={`animate-spin rounded-full h-8 w-8 border-b-2 border-${theme.color}-600`}></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-stone-50">
+      {/* Header */}
+      <header className="bg-white shadow-sm border-b border-stone-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex justify-between items-center h-16">
+            <div className="flex items-center">
+              <Link href={`/admin/stories/${collection}`} className="text-stone-600 hover:text-stone-900 mr-4">
+                ← Back to {theme.name} Stories
+              </Link>
+              <div>
+                <h1 className="text-2xl font-bold text-stone-900">{story.id}</h1>
+                <p className="text-sm text-stone-600">{theme.name} Story Entry</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-2">
+              <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${theme.badgeBg} ${theme.badgeText}`}>
+                Order: {story.order || 'Not set'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
+        <div className="space-y-6">
+          
+          {/* Core Properties */}
+          <div className="bg-white rounded-lg shadow-md">
+            <div className="px-6 py-4 border-b border-stone-200">
+              <h2 className="text-lg font-semibold text-stone-900">Core Properties</h2>
+            </div>
+            <div className="p-6 space-y-6">
+              
+              {/* Document ID and Order */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Document ID</label>
+                  {editingFields.documentId ? (
+                    <div className="space-y-3">
+                      <input
+                        type="text"
+                        value={newDocumentId}
+                        onChange={(e) => setNewDocumentId(e.target.value)}
+                        className={`w-full border rounded px-3 py-2 focus:outline-none focus:ring-2 ${theme.ringColor} font-mono`}
+                        placeholder="Enter new document ID"
+                      />
+                      <div className="flex space-x-2">
+                        <button
+                          onClick={createNewDocument}
+                          disabled={creatingNewDoc}
+                          className={`px-4 py-2 ${theme.bgColor} text-white rounded text-sm ${theme.hoverBg} disabled:opacity-50`}
+                        >
+                          {creatingNewDoc ? 'Creating...' : 'Create New Document'}
+                        </button>
+                        <button
+                          onClick={cancelDocumentIdEdit}
+                          className="px-4 py-2 bg-gray-600 text-white rounded text-sm hover:bg-gray-700"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      <p className="text-xs text-stone-600">
+                        This will create a new document with the new ID and keep the original.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <div className="bg-stone-100 border rounded p-3 flex-1">
+                        <span className="font-mono text-stone-900">{story.id}</span>
+                      </div>
+                      <button
+                        onClick={() => {
+                          setEditingFields({ ...editingFields, documentId: true });
+                          setNewDocumentId(story.id);
+                        }}
+                        className={`ml-3 p-1 text-stone-400 ${theme.hoverText} transition-colors`}
+                        title="Create new document with different ID"
+                      >
+                        ✏️
+                      </button>
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Order</label>
+                  {renderValue('order', story.order, true)}
+                </div>
+              </div>
+
+              {/* Type */}
+              {story.type !== undefined && (
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Type</label>
+                  {renderValue('type', story.type, true)}
+                </div>
+              )}
+
+              {/* Image */}
+              {story.image !== undefined && (
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Image URL</label>
+                  {renderValue('image', story.image, true)}
+                </div>
+              )}
+
+              {/* Button Bool */}
+              {story.buttonbool !== undefined && (
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Button Boolean</label>
+                  {renderValue('buttonbool', story.buttonbool, true)}
+                </div>
+              )}
+
+              {/* GPS Coordinates */}
+              {story.gps && (
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">GPS Coordinates</label>
+                  {renderValue('gps', story.gps)}
+                </div>
+              )}
+
+              {/* Difficult Navigation */}
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-2">Difficult Navigation</label>
+                {renderValue('difficultnav', story.difficultnav, true)}
+              </div>
+            </div>
+          </div>
+
+          {/* Main Text Content */}
+          <div className="bg-white rounded-lg shadow-md">
+            <div className="px-6 py-4 border-b border-stone-200">
+              <h2 className="text-lg font-semibold text-stone-900">Main Text Content</h2>
+            </div>
+            <div className="p-6 space-y-6">
+              
+              {/* Title */}
+              {story.title !== undefined && (
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Title</label>
+                  {renderValue('title', story.title, true)}
+                </div>
+              )}
+
+              {/* Text */}
+              {story.text !== undefined && (
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Text</label>
+                  {renderValue('text', story.text, true)}
+                </div>
+              )}
+
+              {/* Explanation */}
+              {story.explanation !== undefined && (
+                <div>
+                  <label className="block text-sm font-medium text-stone-700 mb-2">Explanation</label>
+                  {renderValue('explanation', story.explanation, true)}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Text Content */}
+          <div className="bg-white rounded-lg shadow-md">
+            <div className="px-6 py-4 border-b border-stone-200">
+              <h2 className="text-lg font-semibold text-stone-900">Story Text Content</h2>
+            </div>
+            <div className="p-6 space-y-6">
+              
+              {/* Hungarian Text */}
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-2">Hungarian (text_hu)</label>
+                {renderValue('text_hu', story.text_hu, true)}
+              </div>
+
+              {/* English Text */}
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-2">English (text_en)</label>
+                {renderValue('text_en', story.text_en, true)}
+              </div>
+
+              {/* Romanian Text */}
+              <div>
+                <label className="block text-sm font-medium text-stone-700 mb-2">Romanian (text_ro)</label>
+                {renderValue('text_ro', story.text_ro, true)}
+              </div>
+            </div>
+          </div>
+
+          {/* Additional Stories */}
+          {story.additionalStories && (
+            <div className="bg-white rounded-lg shadow-md">
+              <div className="px-6 py-4 border-b border-stone-200">
+                <h2 className="text-lg font-semibold text-stone-900">Additional Stories</h2>
+                <p className="text-sm text-stone-600">Extended content for this story entry</p>
+              </div>
+              <div className="p-6">
+                {renderValue('additionalStories', story.additionalStories)}
+              </div>
+            </div>
+          )}
+
+          {/* Other Fields */}
+          <div className="bg-white rounded-lg shadow-md">
+            <div className="px-6 py-4 border-b border-stone-200">
+              <h2 className="text-lg font-semibold text-stone-900">Other Fields</h2>
+              <p className="text-sm text-stone-600">Additional database fields for this story entry</p>
+            </div>
+            <div className="p-6 space-y-4">
+              {Object.entries(story).filter(([key]) => 
+                key !== 'id' && 
+                key !== 'order' && 
+                key !== 'type' && 
+                key !== 'image' && 
+                key !== 'buttonbool' && 
+                key !== 'gps' && 
+                key !== 'difficultnav' && 
+                key !== 'title' && 
+                key !== 'text' && 
+                key !== 'explanation' && 
+                key !== 'text_hu' && 
+                key !== 'text_en' && 
+                key !== 'text_ro' && 
+                key !== 'additionalStories'
+              ).map(([key, value]) => (
+                <div key={key} className="border-b border-stone-100 pb-4 last:border-b-0">
+                  <label className="block text-sm font-medium text-stone-700 mb-2">
+                    {key}
+                    <span className="ml-2 text-xs text-stone-500">({typeof value})</span>
+                  </label>
+                  {renderValue(key, value)}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* All Other Fields */}
+          <div className="bg-white rounded-lg shadow-md">
+            <div className="px-6 py-4 border-b border-stone-200">
+              <h2 className="text-lg font-semibold text-stone-900">All Database Fields</h2>
+              <p className="text-sm text-stone-600">Complete raw data from Firestore</p>
+            </div>
+            <div className="p-6 space-y-4">
+              {Object.entries(story).filter(([key]) => key !== 'id' && key !== 'order' && key !== 'type' && key !== 'title' && key !== 'explanation' && key !== 'text' && key !== 'image' && key !== 'buttonbool' && key !== 'difficultnav' && key !== 'text_hu' && key !== 'text_en' && key !== 'text_ro' && key !== 'additionalStories').map(([key, value]) => (
+                <div key={key} className="border-b border-stone-100 pb-4 last:border-b-0">
+                  <label className="block text-sm font-medium text-stone-700 mb-2">
+                    {key}
+                    <span className="ml-2 text-xs text-stone-500">({typeof value})</span>
+                  </label>
+                  {renderValue(key, value)}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}

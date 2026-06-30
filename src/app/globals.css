@@ -1,0 +1,409 @@
+@import "tailwindcss";
+
+:root {
+  /* Default marble/stone statue colors */
+  --background: #fafaf9; /* stone-50 - bright marble background */
+  --foreground: #1c1917; /* stone-900 - deep carved text */
+  
+  /* Primary colors - marble/stone theme */
+  --primary: #fafaf9; /* stone-50 - main background */
+  --secondary: #1c1917; /* stone-900 - text and accents */
+  --success: #ef4444; /* red-500 - balanced red for optimal UX */
+  --gold: #d97706; /* amber-600 - elegant gold */
+  
+  /* Dynamic theme variables (set by ThemeProvider) */
+  --theme-primary: var(--primary);
+  --theme-secondary: var(--secondary);
+  --theme-accent: var(--gold);
+  --theme-success: var(--success);
+  --theme-text-primary: var(--foreground);
+  --theme-gradient: linear-gradient(135deg, #fafaf9, #e7e5e4);
+
+  /* Unified success feedback palette (edit in one place) */
+  --success-feedback-bg: #f5efe3;
+  --success-feedback-border: #c9a66b;
+  --success-feedback-text: #5a4227;
+
+  /* Unified error feedback palette (edit in one place) */
+  --error-feedback-bg: #f6e7e7;
+  --error-feedback-border: #c58f8f;
+  --error-feedback-text: #7e3535;
+
+  /* Unified retry button palette (edit in one place) */
+  --retry-button-bg: #ff964f;
+  --retry-button-bg-hover: #f18236;
+  --retry-button-text: #ffffff;
+}
+
+/* Custom theme colors */
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Keep the marble look even in dark mode - refined red */
+    --background: #fafaf9;
+    --foreground: #1c1917;
+    --primary: #fafaf9;
+    --secondary: #1c1917;
+    --success: #ef4444;
+    --gold: #d97706;
+  }
+}
+
+/* Story-specific theme styles */
+
+/* Corvinus Theme - Medieval browns and golds */
+[data-theme="corvinus"] {
+  --primary: var(--theme-primary);
+  --secondary: var(--theme-secondary);
+  --success: var(--theme-success);
+  --gold: var(--theme-accent);
+  --background: var(--theme-primary);
+  --foreground: var(--theme-text-primary);
+}
+
+[data-theme="corvinus"] .bg-pri {
+  background-color: var(--theme-primary);
+}
+
+[data-theme="corvinus"] .text-sec {
+  color: var(--theme-secondary);
+}
+
+[data-theme="corvinus"] .bg-succ {
+  background-color: var(--theme-success);
+}
+
+/* Corvinus theme styles can be added here when needed */
+
+/* Areopolis Theme - Natural greens */
+[data-theme="areopolis"] {
+  --primary: var(--theme-primary);
+  --secondary: var(--theme-secondary);
+  --success: var(--theme-success);
+  --gold: var(--theme-accent);
+  --background: var(--theme-primary);
+  --foreground: var(--theme-text-primary);
+}
+
+[data-theme="areopolis"] .bg-pri {
+  background-color: var(--theme-primary);
+}
+
+[data-theme="areopolis"] .text-sec {
+  color: var(--theme-secondary);
+}
+
+[data-theme="areopolis"] .bg-succ {
+  background-color: var(--theme-success);
+}
+
+[data-theme="areopolis"] .button-pri {
+  background: var(--theme-gradient);
+}
+
+/* Theme-aware gradient backgrounds */
+[data-theme="corvinus"] .theme-gradient {
+  background: linear-gradient(135deg, #8B4513, #D2691E);
+}
+
+/* Patara Theme - Wooden/forest aesthetics */
+[data-theme="patara"] {
+  /* Patara-only design tokens */
+  --font-sans-patara: "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
+  --font-serif-patara: "Crimson Pro", "Crimson Pro Fallback", Georgia, serif;
+
+  --background: #f8f5f0;
+  --foreground: #2d2420;
+  --primary: #f8f5f0;
+  --secondary: #2d2420;
+  --success: #a0522d;
+  --gold: #c9a55c;
+  --theme-accent: #6b4423;
+  --theme-primary: #f8f5f0;
+  --theme-secondary: #2d2420;
+  --theme-success: #a0522d;
+  --theme-text-primary: #2d2420;
+  --theme-gradient: linear-gradient(135deg, #f5f0e8, #f8f5f0);
+
+  --card: #ffffff;
+  --card-border: #e8e0d5;
+  --muted: #8a7f74;
+  --muted-foreground: #6b6560;
+  --copper: #a0522d;
+  --parchment: #f5f0e8;
+  --terracotta: #c4784a;
+  --radius: 0.75rem;
+}
+
+html[data-theme="patara"] body {
+  font-family: var(--font-sans-patara);
+}
+
+html[data-theme="patara"] .h1 {
+  font-family: var(--font-serif-patara);
+}
+
+[data-theme="patara"] .bg-pri {
+  background-color: var(--theme-primary);
+}
+
+[data-theme="patara"] .text-sec {
+  color: var(--theme-secondary);
+}
+
+/* Fő gombok - sötét fa + arany szöveg */
+[data-theme="patara"] .bg-succ {
+  background: linear-gradient(145deg, #3E2723, #2E1A12) !important;
+  color: #FFD700 !important;
+  border: 1px solid #5D4037;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 4px rgba(62, 39, 35, 0.3);
+}
+
+[data-theme="patara"] .bg-succ:hover {
+  background: linear-gradient(145deg, #2E1A12, #1B0F0A) !important;
+  color: #FFED4E !important;
+  box-shadow: 0 4px 8px rgba(62, 39, 35, 0.4);
+  transform: translateY(-1px);
+}
+
+/* Secondary/accent gombok - közepes fa + krém szöveg */
+[data-theme="patara"] .button-pri,
+[data-theme="patara"] .bg-amber-600,
+[data-theme="patara"] .bg-amber-700 {
+  background: linear-gradient(145deg, #6D4C41, #5D4037) !important;
+  color: #F5F5DC !important;
+  border: 1px solid #8D6E63;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 2px 4px rgba(109, 76, 65, 0.3);
+}
+
+[data-theme="patara"] .button-pri:hover,
+[data-theme="patara"] .bg-amber-600:hover,
+[data-theme="patara"] .bg-amber-700:hover {
+  background: linear-gradient(145deg, #5D4037, #4E342E) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 4px 8px rgba(109, 76, 65, 0.4);
+  transform: translateY(-1px);
+}
+
+/* Egyéb színek fás megjelenéshez */
+[data-theme="patara"] .bg-blue-500,
+[data-theme="patara"] .bg-blue-600 {
+  background: linear-gradient(145deg, #8D6E63, #6D4C41) !important;
+  color: #F5F5DC !important;
+}
+
+[data-theme="patara"] .bg-green-500,
+[data-theme="patara"] .bg-green-600 {
+  background: linear-gradient(145deg, #4E342E, #3E2723) !important;
+  color: #FFD700 !important;
+}
+
+[data-theme="patara"] .bg-card {
+  background-color: var(--card);
+}
+
+[data-theme="patara"] .border-card-border,
+[data-theme="patara"] .border-card {
+  border-color: var(--card-border);
+}
+
+[data-theme="patara"] .text-muted {
+  color: var(--muted);
+}
+
+[data-theme="patara"] .text-muted-foreground {
+  color: var(--muted-foreground);
+}
+
+[data-theme="patara"] .text-copper {
+  color: var(--copper);
+}
+
+[data-theme="patara"] .bg-copper {
+  background-color: var(--copper);
+}
+
+[data-theme="patara"] .text-terracotta {
+  color: var(--terracotta);
+}
+
+[data-theme="patara"] .text-foreground {
+  color: var(--foreground);
+}
+
+[data-theme="patara"] .text-primary {
+  color: var(--theme-accent);
+}
+
+[data-theme="patara"] .text-primary-foreground {
+  color: #ffffff;
+}
+
+[data-theme="patara"] .bg-primary {
+  background-color: var(--theme-accent);
+}
+
+[data-theme="patara"] .border-copper {
+  border-color: var(--copper);
+}
+
+[data-theme="patara"] .bg-parchment {
+  background-color: var(--parchment);
+}
+
+[data-theme="patara"] .hover\:bg-accent:hover {
+  background-color: var(--secondary);
+}
+
+[data-theme="patara"] .hover\:text-accent:hover {
+  color: var(--secondary);
+}
+
+[data-theme="areopolis"] .theme-gradient {
+  background: linear-gradient(135deg, #2E8B57, #228B22);
+}
+
+/* Default theme gradient */
+/* .theme-gradient {
+  background: linear-gradient(135deg, #fafaf9, #e7e5e4);
+} */
+
+body {
+  background: var(--primary);
+  color: var(--foreground);
+  font-family: var(--font-open-sans), sans-serif;
+}
+
+.h1 {
+  text-align: center;
+  font-size: 1.875rem; /* 3xl */
+  line-height: 2.25rem;
+  margin: 1.5rem 0;
+  font-weight: 700; /* bold */
+}
+
+@media (min-width: 768px) {
+  .h1 {
+    font-size: 2.25rem; /* 4xl */
+    line-height: 2.5rem;
+  }
+}
+
+.text-pri {
+  color: var(--primary);
+}
+
+.text-sec {
+  color: var(--secondary);
+}
+
+.text-succ {
+  color: var(--success);
+}
+
+.text-gold {
+  color: var(--gold);
+}
+
+.bg-pri {
+  background-color: var(--primary);
+}
+
+.bg-sec {
+  background-color: var(--secondary);
+}
+
+.bg-succ {
+  background-color: var(--success);
+}
+
+.bg-gold {
+  background-color: var(--gold);
+}
+
+.border-gold {
+  border-color: var(--gold);
+}
+
+.button-pri {
+  padding: 0.75rem 1.5rem;
+  background-color: var(--secondary);
+  color: white;
+  border-radius: 0.75rem;
+  transition: opacity 0.2s ease-in-out;
+  text-decoration: none;
+  display: inline-block;
+}
+
+.button-pri:hover {
+  opacity: 0.8;
+}
+
+.button-sec {
+  padding: 0.75rem 1.5rem;
+  background-color: var(--primary);
+  color: var(--secondary);
+  border-radius: 0.75rem;
+  transition: opacity 0.2s ease-in-out;
+  text-decoration: none;
+  display: inline-block;
+}
+.button-sec:hover {
+  opacity: 0.8;
+}
+
+.textbox-pri {
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--secondary);
+  background-color: rgba(28, 25, 23, 0.05); /* stone-900 with 5% opacity */
+  color: var(--foreground);
+}
+
+.border-sec {
+  border: 1px solid var(--secondary);
+}
+
+.success-feedback {
+  background-color: var(--success-feedback-bg);
+  border-color: var(--success-feedback-border);
+  color: var(--success-feedback-text);
+}
+
+.success-feedback-title {
+  color: var(--success-feedback-text);
+}
+
+.success-feedback-accent {
+  background-color: var(--success-feedback-border);
+  border-color: var(--success-feedback-border);
+  color: #fff;
+}
+
+.error-feedback {
+  background-color: var(--error-feedback-bg);
+  border-color: var(--error-feedback-border);
+  color: var(--error-feedback-text);
+}
+
+.error-feedback-title {
+  color: var(--error-feedback-text);
+}
+
+.error-feedback-accent {
+  background-color: var(--error-feedback-border);
+  border-color: var(--error-feedback-border);
+  color: #fff;
+}
+
+.retry-button-soft {
+  background-color: var(--retry-button-bg);
+  color: var(--retry-button-text);
+}
+
+.retry-button-soft:hover {
+  background-color: var(--retry-button-bg-hover);
+}
